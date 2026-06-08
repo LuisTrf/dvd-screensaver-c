@@ -70,7 +70,7 @@ void initialize_dvd(void){
 /*
 false on quit; true on no quit
 */
-int process_quit_input(void){
+bool process_quit_input(void){
     SDL_Event event;
     while (SDL_PollEvent(&event)){
         switch (event.type){
