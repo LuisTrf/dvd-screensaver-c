@@ -148,7 +148,7 @@ void teardown(void){
     SDL_Quit();
 }
 
-int main(int argc, char *argv[]){
+int main(int argc, char **argv){
     bool running = initialize_window();
     bool bounced;
     initialize_dvd();
