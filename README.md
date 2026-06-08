@@ -1,7 +1,5 @@
 # dvd-screensaver
-! requires SDL3 installed
-
-cd to dvd-screensaver directory
+DVD screensaver in C using SDL3.
 ```
 mkdir build
 cd build
