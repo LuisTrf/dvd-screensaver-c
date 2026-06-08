@@ -10,7 +10,6 @@
 #include <time.h>
 #include "../include/constants.h"
 
-
 struct dvd {
     float x;
     float y;
@@ -23,9 +22,9 @@ struct dvd {
 
 SDL_Window* window;
 SDL_Renderer* renderer;
+int previous_frame_time;
 
-
-int initialize_window(void){
+bool initialize_window(void){
     if (!SDL_Init(SDL_INIT_VIDEO)){
         SDL_Log("Error initializing SDL: %s\n", SDL_GetError());
         return false;
@@ -86,9 +85,7 @@ int process_quit_input(void){
     return true;
 }
 
-
-int previous_frame_time;
-int update(void){
+bool update(void){
     float time_to_wait = (float)TARGET_FRAME_TIME - (SDL_GetTicks() - previous_frame_time);
     if (time_to_wait > 0 && time_to_wait < (float)TARGET_FRAME_TIME){
         SDL_Delay(time_to_wait);
@@ -151,7 +148,7 @@ void teardown(void){
     SDL_Quit();
 }
 
-int main(void){
+int main(int argc, char *argv[]){
     bool running = initialize_window();
     bool bounced;
     initialize_dvd();
