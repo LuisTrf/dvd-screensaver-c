@@ -88,8 +88,7 @@ int process_quit_input(void){
 
 
 int previous_frame_time;
-bool bounced;
-void update(void){
+int update(void){
     float time_to_wait = (float)TARGET_FRAME_TIME - (SDL_GetTicks() - previous_frame_time);
     if (time_to_wait > 0 && time_to_wait < (float)TARGET_FRAME_TIME){
         SDL_Delay(time_to_wait);
@@ -97,7 +96,7 @@ void update(void){
     float delta_time = (SDL_GetTicks() - previous_frame_time)/1000.f;
     previous_frame_time = SDL_GetTicks();
 
-    bounced = false;
+    bool bounced = false;
     float tr_corner_x = dvd.x + DVD_WIDTH;
     float bl_corner_y = dvd.y + DVD_HEIGHT;
     if (tr_corner_x + dvd.x_velocity * delta_time > WINDOW_WIDTH || dvd.x + dvd.x_velocity * delta_time < 0){
@@ -110,9 +109,10 @@ void update(void){
         bounced = true;
     }
     dvd.y += dvd.y_velocity * delta_time;
+    return bounced;
 }
 
-void render(void){
+void render(bool bounced){
     SDL_SetRenderDrawColor(
         renderer,
         0,
@@ -153,12 +153,13 @@ void teardown(void){
 
 int main(void){
     bool running = initialize_window();
+    bool bounced;
     initialize_dvd();
     srand(time(NULL));
     while (running){
         running = process_quit_input();
-        update();
-        render();
+        bounced = update();
+        render(bounced);
     }
     teardown();
 }
