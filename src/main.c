@@ -100,12 +100,12 @@ int update(void){
     float tr_corner_x = dvd.x + DVD_WIDTH;
     float bl_corner_y = dvd.y + DVD_HEIGHT;
     if (tr_corner_x + dvd.x_velocity * delta_time > WINDOW_WIDTH || dvd.x + dvd.x_velocity * delta_time < 0){
-        dvd.x_velocity = -dvd.x_velocity;
+        dvd.x_velocity *= -1;
         bounced = true;
     }
     dvd.x += dvd.x_velocity * delta_time;
     if (bl_corner_y + dvd.y_velocity * delta_time > WINDOW_HEIGHT || dvd.y + dvd.y_velocity * delta_time < 0){
-        dvd.y_velocity = -dvd.y_velocity;
+        dvd.y_velocity *= -1;
         bounced = true;
     }
     dvd.y += dvd.y_velocity * delta_time;
