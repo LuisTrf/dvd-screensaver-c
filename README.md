@@ -1,11 +1,15 @@
-# dvd-screensaver
+# dvd-screensaver-c
 DVD screensaver in C using SDL3.
-# INSTALLATION
-Requires SDL3 as a dependency. From the dvd-screensaver folder run the following.
+# INSTALLATION 
+```
+git clone https://github.com/LuisTrf/dvd-screensaver-c.git
+```
+# BUILDING
+cd to the dvd-screensaver-c directory.
 ```
 mkdir build
 cd build
 cmake ..
 make
-./src/main
+./main
 ```

@@ -8,28 +8,36 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <time.h>
+
+#define STB_DS_IMPLEMENTATION
+#include "../vendored/stb/stb_ds.h"
+
 #include "../include/constants.h"
+#include "../include/types.h"
+#include "../include/dvd.h"
+#include "../include/main.h"
 
-struct dvd {
-    float x;
-    float y;
-    float width;
-    float height;
-    float x_velocity;
-    float y_velocity;
-    SDL_Texture *texture;
-} dvd;
+SDL_Texture* texture_load_from_png(SDL_Renderer *renderer, char* fp){
+    SDL_Surface *surface = SDL_LoadPNG(fp);
+    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
+    SDL_DestroySurface(surface);
+    return texture;
+}
 
-SDL_Window* window;
-SDL_Renderer* renderer;
-int previous_frame_time;
+texture_hash* texture_map_create(SDL_Renderer *renderer){
+    texture_hash* texture_map = NULL;
+    hmput(texture_map, TID_DVD, texture_load_from_png(renderer, "../resources/DVD_logo.png"));
+    return texture_map;
+}
 
-bool initialize_window(void){
-    if (!SDL_Init(SDL_INIT_VIDEO)){
-        SDL_Log("Error initializing SDL: %s\n", SDL_GetError());
-        return false;
-    }
-    window = SDL_CreateWindow(
+void texture_map_destroy(texture_hash* texture_map){
+    SDL_DestroyTexture(hmget(texture_map, TID_DVD));
+    hmfree(texture_map);
+    texture_map = NULL;
+}
+
+SDL_Window* window_create(void){
+    SDL_Window *window = SDL_CreateWindow(
         NULL,
         WINDOW_WIDTH,
         WINDOW_HEIGHT,
@@ -37,79 +45,99 @@ bool initialize_window(void){
     );
     if (!window){
         SDL_Log("Error initializing window: %s\n", SDL_GetError());
-        return false;
+        exit(EXIT_FAILURE);
     }
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-    renderer = SDL_CreateRenderer(
+    return window;
+}
+
+void window_destroy(SDL_Window *window){
+    SDL_DestroyWindow(window);
+    window = NULL;
+}
+
+SDL_Renderer* renderer_create(SDL_Window *window){
+    SDL_Renderer *renderer = SDL_CreateRenderer(
         window,
         NULL
     );
     if (!renderer){
         SDL_Log("Error initializing renderer: %s\n", SDL_GetError());
-        return false;
+        exit(EXIT_FAILURE);
     }
-    return true;
+    return renderer;
 }
 
-void load_texture(void){
-    SDL_Surface *surface = SDL_LoadPNG("resources/DVD_logo.png");
-    dvd.texture = SDL_CreateTextureFromSurface(renderer, surface);
-    SDL_DestroySurface(surface);
+void renderer_destroy(SDL_Renderer *renderer){
+    SDL_DestroyRenderer(renderer);
+    renderer = NULL;
 }
 
-void initialize_dvd(void){
-    dvd.x = WINDOW_WIDTH/2.f - DVD_WIDTH/2.f;
-    dvd.y = WINDOW_HEIGHT/2.f - DVD_HEIGHT/2.f;
-    dvd.width = DVD_WIDTH;
-    dvd.height = DVD_HEIGHT;
-    dvd.x_velocity = DVD_X_VELOCITY;
-    dvd.y_velocity = DVD_Y_VELOCITY;
-    load_texture();
+AppState* app_create(void){
+    AppState as;
+    as.window = window_create();
+    as.renderer = renderer_create(as.window);
+    as.texture_map = texture_map_create(as.renderer);
+    as.dvd = dvd_create();
+    as.previous_frame_time = SDL_GetTicks();
+    AppState *p_as = malloc(sizeof(AppState));
+    if (p_as == NULL){
+        abort();
+    }
+    *p_as = as;
+    return p_as;
 }
 
-/*
-false on quit; true on no quit
-*/
-bool process_quit_input(void){
+void app_destroy(AppState *as){
+    dvd_destroy(as->dvd);
+    texture_map_destroy(as->texture_map);
+    renderer_destroy(as->renderer);
+    window_destroy(as->window);
+    free(as);
+    as = NULL;
+}
+
+bool input_process(void){
     SDL_Event event;
     while (SDL_PollEvent(&event)){
         switch (event.type){
             case SDL_EVENT_QUIT:
-                return false;
+                return APP_ENDED;
             case SDL_EVENT_KEY_DOWN:
                 if (event.key.key == SDLK_ESCAPE){
-                    return false;
+                    return APP_ENDED;
                 }
         }
     }
-    return true;
+    return APP_RUNNING;
 }
 
-bool update(void){
-    float time_to_wait = (float)TARGET_FRAME_TIME - (SDL_GetTicks() - previous_frame_time);
+bool update(dvd *dvd, float *p_previous_frame_time){
+    float pft = *p_previous_frame_time;
+    float time_to_wait = (float)TARGET_FRAME_TIME - (SDL_GetTicks() - pft);
     if (time_to_wait > 0 && time_to_wait < (float)TARGET_FRAME_TIME){
         SDL_Delay(time_to_wait);
     }
-    float delta_time = (SDL_GetTicks() - previous_frame_time)/1000.f;
-    previous_frame_time = SDL_GetTicks();
+    float delta_time = (SDL_GetTicks() - pft)/1000.f;
+    *p_previous_frame_time = SDL_GetTicks();
 
     bool bounced = false;
-    float tr_corner_x = dvd.x + DVD_WIDTH;
-    float bl_corner_y = dvd.y + DVD_HEIGHT;
-    if (tr_corner_x + dvd.x_velocity * delta_time > WINDOW_WIDTH || dvd.x + dvd.x_velocity * delta_time < 0){
-        dvd.x_velocity *= -1;
+    float tr_corner_x = dvd->pos.x + dvd->dim.x;
+    float bl_corner_y = dvd->pos.y + dvd->dim.y;
+    if (tr_corner_x + dvd->velocity.x * delta_time > WINDOW_WIDTH || dvd->pos.x + dvd->velocity.x * delta_time < 0){
+        dvd->velocity.x *= -1;
         bounced = true;
     }
-    dvd.x += dvd.x_velocity * delta_time;
-    if (bl_corner_y + dvd.y_velocity * delta_time > WINDOW_HEIGHT || dvd.y + dvd.y_velocity * delta_time < 0){
-        dvd.y_velocity *= -1;
+    dvd->pos.x += dvd->velocity.x * delta_time;
+    if (bl_corner_y + dvd->velocity.y * delta_time > WINDOW_HEIGHT || dvd->pos.y + dvd->velocity.y * delta_time < 0){
+        dvd->velocity.y *= -1;
         bounced = true;
     }
-    dvd.y += dvd.y_velocity * delta_time;
+    dvd->pos.y += dvd->velocity.y * delta_time;
     return bounced;
 }
 
-void render(bool bounced){
+void render(SDL_Renderer *renderer, texture_hash* texture_map, dvd *dvd, bool bounced){
     SDL_SetRenderDrawColor(
         renderer,
         0,
@@ -118,12 +146,11 @@ void render(bool bounced){
         255
     );
     SDL_RenderClear(renderer);
-
     SDL_FRect dvd_rect = {
-        dvd.x,
-        dvd.y,
-        dvd.width,
-        dvd.height
+        dvd->pos.x,
+        dvd->pos.y,
+        dvd->dim.x,
+        dvd->dim.y
     };
     SDL_SetRenderDrawColor(
         renderer,
@@ -134,29 +161,26 @@ void render(bool bounced){
     );
     SDL_RenderFillRect(renderer, &dvd_rect);
     if (bounced){
-        SDL_SetTextureColorMod(dvd.texture, rand()%256, rand()%256, rand()%256);
+        SDL_SetTextureColorMod(hmget(texture_map, dvd->tid), rand()%256, rand()%256, rand()%256);
     }
-    SDL_RenderTexture(renderer, dvd.texture, NULL, &dvd_rect);
-
+    SDL_RenderTexture(renderer, hmget(texture_map, dvd->tid), NULL, &dvd_rect);
     SDL_RenderPresent(renderer);
 }
 
-void teardown(void){
-    SDL_DestroyTexture(dvd.texture);
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-}
-
 int main(int argc, char **argv){
-    bool running = initialize_window();
-    bool bounced;
-    initialize_dvd();
+    if (!SDL_Init(SDL_INIT_VIDEO)){
+        SDL_Log("Error initializing SDL: %s\n", SDL_GetError());
+        exit(EXIT_FAILURE);
+    }
+    AppState *as = app_create();
+    bool running = APP_RUNNING;
+    bool bounced = false;
     srand(time(NULL));
     while (running){
-        running = process_quit_input();
-        bounced = update();
-        render(bounced);
+        running = input_process();
+        bounced = update(as->dvd, &as->previous_frame_time);
+        render(as->renderer, as->texture_map, as->dvd, bounced);
     }
-    teardown();
+    app_destroy(as);
+    SDL_Quit();
 }

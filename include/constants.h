@@ -1,3 +1,8 @@
+#pragma once
+
+#define APP_RUNNING 1
+#define APP_ENDED 0
+
 #define WINDOW_WIDTH 800
 #define WINDOW_HEIGHT 600
 
